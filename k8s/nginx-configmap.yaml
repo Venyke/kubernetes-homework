@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: eslpkx
+data:
+  nginx.conf: |
+    server {
+        listen 80;
+        server_name _;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ =404;
+        }
+
+        # Reverse proxy to the Python backend via its Kubernetes Service DNS name
+        location ~ ^/(api/message|api/info|api/compute|health)$ {
+            proxy_pass http://python-backend:8472;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_read_timeout 30s;
+        }
+    }
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <title>Kubernetes homework</title>
+      <style>
+        body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; }
+        button { margin-right: .5rem; padding: .5rem 1rem; }
+        pre { background: #f4f4f4; padding: 1rem; min-height: 4rem; }
+      </style>
+    </head>
+    <body>
+      <h1>Kubernetes homework</h1>
+      <p>Two-tier application: Nginx frontend + Python backend.</p>
+      <button onclick="call('/api/message')">Get message</button>
+      <button onclick="call('/api/info')">Get backend info</button>
+      <button onclick="call('/api/compute?seconds=5')">Run computation (5 s)</button>
+      <pre id="out">Click a button.</pre>
+      <script>
+        async function call(path) {
+          const out = document.getElementById('out');
+          out.textContent = 'Loading ' + path + ' ...';
+          try {
+            const r = await fetch(path);
+            out.textContent = JSON.stringify(await r.json(), null, 2);
+          } catch (e) {
+            out.textContent = 'Error: ' + e;
+          }
+        }
+      </script>
+    </body>
+    </html>
